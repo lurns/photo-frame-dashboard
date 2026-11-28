@@ -1,0 +1,7 @@
+# Copy to terraform.tfvars and adjust. terraform.tfvars is gitignored.
+
+region      = "us-east-1"
+name_prefix = "photo-frame"
+
+# Optional: extra origins allowed to upload photos (the CloudFront URL is allowed automatically).
+# extra_cors_origins = ["https://photos.yourdomain.com"]

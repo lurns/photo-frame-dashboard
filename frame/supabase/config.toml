@@ -1,0 +1,9 @@
+# Minimal Supabase CLI config for the frame project.
+# Set project_id to your existing project ref,
+# or run `supabase link --project-ref <ref>`.
+project_id = "viiikzhbudmkrrvhzifq"
+
+# The frame-api function verifies the Supabase session JWT itself (and checks it's the
+# allowed frame user), so disable Supabase's built-in JWT gate. CLI flag: `--no-verify-jwt`.
+[functions.frame-api]
+verify_jwt = false

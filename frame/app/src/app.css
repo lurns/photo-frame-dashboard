@@ -1,0 +1,32 @@
+@import 'tailwindcss';
+@plugin '@tailwindcss/forms';
+@plugin '@tailwindcss/typography';
+@plugin '@iconify/tailwind4';
+
+/* Kiosk base: dark, full-bleed, no text selection or tap-highlight on the frame. */
+@layer base {
+	html,
+	body {
+		height: 100%;
+		margin: 0;
+		background: #0b0f17;
+		color: #e8edf5;
+		font-family:
+			system-ui,
+			-apple-system,
+			'Segoe UI',
+			Roboto,
+			sans-serif;
+		-webkit-user-select: none;
+		user-select: none;
+		-webkit-tap-highlight-color: transparent;
+		overflow: hidden;
+	}
+
+	/* Allow typing/selection where it matters (the shopping input, upload page). */
+	input,
+	textarea {
+		-webkit-user-select: text;
+		user-select: text;
+	}
+}

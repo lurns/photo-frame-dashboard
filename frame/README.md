@@ -1,0 +1,132 @@
+# Frame dashboard
+
+My own dashboard for the jailbroken AEEZO photo frame (Allwinner A33, Android 6,
+WebView 106). Self-contained — it doesn't touch the upstream `dashboard/` folder.
+
+## Architecture
+
+```
+┌─────────────┐  loads shell   ┌──────────────────────────┐
+│   Frame     │ ─────────────▶ │ CloudFront + S3 (private) │  static SvelteKit SPA
+│ (WebView    │   (login wall) └──────────────────────────┘  (no secret in the bundle)
+│  kiosk)     │
+│             │  session JWT   ┌──────────────────────────┐  service_role (bypasses RLS)
+│   logs in   │ ─────────────▶ │ Supabase Edge Function    │ ─┬─▶ Postgres (frame_* tables)
+│   once      │                │   "frame-api"             │  ├─▶ Google Calendar (read-only)
+└─────────────┘                └──────────────────────────┘  └─▶ S3 presign (photo put/get)
+       photos fetched via short-lived presigned S3 URLs (private bucket)
+```
+
+### Why this is private
+- The shell is public but holds **no secret** — only the Supabase anon (publishable)
+  key and a login wall. A random visitor gets the login screen and nothing else.
+- All data sits behind a real **Supabase Auth** session. The frame logs in **once**;
+  the session persists in the WebView's localStorage and auto-refreshes across reboots.
+- The Edge Function verifies the session JWT (and that it's the frame user), then uses
+  `service_role` — so **no RLS policies to write**, and the real secrets (Google, S3)
+  never reach the frame.
+- Photos live in a **private** S3 bucket, served only via short-lived presigned URLs the
+  function mints for the logged-in frame. Nothing is publicly fetchable.
+
+### Modes
+- **Dashboard** (default): clock, calendar agenda, shopping list.
+- **Screensaver**: big clock, auto-entered after 60s idle on the dashboard.
+- **Slideshow**: photos, auto-advance every 60s, single-finger swipe for prev/next, tap to exit.
+  **Sticky** — while in the slideshow the screensaver never takes over.
+
+## One-time setup (needs your accounts; run in order)
+
+```bash
+brew install terraform awscli supabase/tap/supabase
+aws configure   # your AWS keys — set them yourself
+```
+
+> This toolchain (Vite 8 / Rolldown) needs **Node ≥20.19**. An `.nvmrc` pins Node 24;
+> run `nvm use` in `app/` before `npm` commands.
+
+### 1. AWS infra (Terraform)
+
+```bash
+cd frame/infra
+cp terraform.tfvars.example terraform.tfvars
+terraform init
+terraform apply
+```
+
+Outputs: `cloudfront_url`, `shell_bucket`, `cloudfront_distribution_id`, `photos_bucket`,
+`s3_region`, `presign_access_key_id`, and `terraform output -raw presign_secret_access_key`.
+
+### 2. Supabase (auth user + migrations + function)
+
+```bash
+cd frame/supabase
+supabase link --project-ref <your-existing-project-ref>
+supabase db push                                   # applies 0001_frame_tables.sql
+supabase functions deploy frame-api --no-verify-jwt
+```
+
+Create the dedicated frame user (Supabase dashboard → Authentication → Add user, with a
+strong password), then set the function secrets:
+
+Run this from `frame/supabase`. The S3 values are pulled straight from Terraform via
+command substitution — do **not** paste the access key as a literal, because some
+terminals mask anything that looks like an AWS key (`AKIA…`) and would store the mask
+instead of the real value:
+
+```bash
+supabase secrets set \
+  ALLOWED_USER_EMAIL=<frame user email> \
+  GOOGLE_SERVICE_ACCOUNT_KEY="$(cat /path/to/service-account.json)" \
+  GOOGLE_CALENDAR_ID=<your calendar id, e.g. you@gmail.com> \
+  S3_REGION=<s3_region> S3_BUCKET=<photos_bucket> \
+  S3_ACCESS_KEY_ID="$(terraform -chdir=../infra output -raw presign_access_key_id)" \
+  S3_SECRET_ACCESS_KEY="$(terraform -chdir=../infra output -raw presign_secret_access_key)" \
+  ALLOWED_ORIGIN=<cloudfront_url>
+```
+
+> **Google Calendar** uses a **service account** (no token expiry, no consent screen):
+> create a service account in Google Cloud, enable the **Google Calendar API**, download its
+> JSON key, and share your calendar **read-only** with the service account's `client_email`.
+> Set `GOOGLE_CALENDAR_ID` to your calendar's id (your Gmail address for the primary calendar;
+> a service account has no "primary" of its own).
+
+### 3. Build + deploy the front end
+
+```bash
+cd frame/app
+nvm use
+cp .env.example .env     # fill in the three values below
+npm install
+npm run build
+aws s3 sync build "s3://<shell_bucket>" --delete
+aws cloudfront create-invalidation --distribution-id <cloudfront_distribution_id> --paths '/*'
+```
+
+`.env` values:
+- `VITE_API_BASE_URL`     = `https://<project-ref>.supabase.co/functions/v1/frame-api`
+- `VITE_SUPABASE_URL`     = `https://<project-ref>.supabase.co`
+- `VITE_SUPABASE_ANON_KEY`= your project's anon/publishable key
+
+### 4. Point the frame at it, then sign in once
+
+```bash
+cd /Users/lurns/dev/photo-frame-dashboard
+scripts/set-kiosk-url.sh <cloudfront_url>
+```
+
+On the frame, sign in with the frame user once — the session persists across reboots.
+Add photos from your phone at `<cloudfront_url>/upload` (sign in there once too).
+
+## Security notes
+- Rotate access by changing the frame user's password (or disabling the user) — that
+  instantly locks out the frame; sign in again to restore. No static tokens anywhere.
+- Buckets are private. The shell is read by CloudFront via OAC; photos are read only via
+  presigned URLs minted for the logged-in session.
+- Secrets live only in the Edge Function and Terraform state (gitignored). Never commit them.
+- Deploys stay one command (`s3 sync` + invalidate) because the shell carries no secret.
+
+## Phase 2 (not built)
+Apple two-way shopping sync. Plan: a small Node/Python worker (Shortcuts push, or iCloud
+CalDAV) reconciles `frame_shopping_list` with your Apple Groceries list. Prototype against
+your account before committing — Reminders-over-CalDAV is undocumented and fragile, and the
+grocery auto-categorization is Apple-only.
