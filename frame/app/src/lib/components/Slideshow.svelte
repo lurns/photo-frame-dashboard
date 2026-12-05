@@ -2,6 +2,7 @@
 	import { CONFIG } from '$lib/config';
 	import { photosStore } from '$lib/state/photos.svelte';
 	import { wake } from '$lib/state/mode.svelte';
+	import { emojify } from '$lib/emoji';
 
 	let index = $state(0);
 	let pausedUntil = $state(0);
@@ -111,7 +112,7 @@
 		{/key}
 		{#if current.caption}
 			<div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent p-6">
-				<p class="text-xl text-white">{current.caption}</p>
+				<p class="text-xl text-white">{@html emojify(current.caption)}</p>
 			</div>
 		{/if}
 		<!-- Preload the next image so the crossfade has no flash. -->

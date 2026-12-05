@@ -20,3 +20,6 @@ Thumbs.db
 # Vite
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# Twemoji SVGs copied from node_modules at build time (scripts/copy-emoji.mjs)
+static/twemoji/

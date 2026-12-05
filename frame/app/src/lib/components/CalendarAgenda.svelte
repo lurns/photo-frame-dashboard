@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { calendarStore } from '$lib/state/calendar.svelte';
+	import { emojify } from '$lib/emoji';
 	import type { CalendarEvent } from '$lib/types';
 
 	function dayLabel(ev: CalendarEvent): string {
@@ -39,11 +40,11 @@
 			{#each calendarStore.events as ev (ev.id)}
 				<li class="rounded-lg bg-white/5 px-3 py-2">
 					<div class="flex items-baseline justify-between gap-3">
-						<span class="truncate font-medium text-slate-100">{ev.title}</span>
+						<span class="truncate font-medium text-slate-100">{@html emojify(ev.title)}</span>
 						<span class="shrink-0 text-sm text-sky-300">{dayLabel(ev)}</span>
 					</div>
 					<div class="text-sm text-slate-400">
-						{timeLabel(ev)}{#if ev.location}&nbsp;· {ev.location}{/if}
+						{timeLabel(ev)}{#if ev.location}&nbsp;· {@html emojify(ev.location)}{/if}
 					</div>
 				</li>
 			{/each}

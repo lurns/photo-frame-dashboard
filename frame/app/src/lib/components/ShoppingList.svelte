@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { shoppingStore, addItem, toggleItem, removeItem } from '$lib/state/shopping.svelte';
+	import { emojify } from '$lib/emoji';
 
 	let draft = $state('');
 	let busy = $state(false);
@@ -67,7 +68,7 @@
 					{/if}
 				</button>
 				<span class="flex-1 {item.done ? 'text-slate-500 line-through' : 'text-slate-100'}">
-					{item.name}{#if item.quantity > 1}&nbsp;×{item.quantity}{/if}
+					{@html emojify(item.name)}{#if item.quantity > 1}&nbsp;×{item.quantity}{/if}
 				</span>
 				<button
 					onclick={() => removeItem(item.id)}
