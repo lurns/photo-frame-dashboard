@@ -26,7 +26,15 @@ import { AwsClient } from 'https://esm.sh/aws4fetch@1.0.20';
 
 const env = (k: string) => Deno.env.get(k) ?? '';
 
-const ALLOWED_ORIGIN = env('ALLOWED_ORIGIN') || '*';
+// Origins allowed to call this API from a browser. Comma-separated; `*` allows any.
+// A CORS allow-origin header carries a single origin, so we echo the caller's Origin
+// when it's allowed — that's how the deployed frame and a local dev server can both
+// be permitted at once. localhost/127.0.0.1 origins are always allowed for local dev
+// (a real site can't forge a localhost Origin, and a valid session is still required).
+const ALLOWED_ORIGINS = (env('ALLOWED_ORIGIN') || '*')
+	.split(',')
+	.map((o) => o.trim())
+	.filter(Boolean);
 const ALLOWED_USER_EMAIL = env('ALLOWED_USER_EMAIL');
 
 // Table names (keep in sync with supabase/migrations/0001_frame_tables.sql).
@@ -37,16 +45,35 @@ const supabase = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KE
 	auth: { persistSession: false }
 });
 
-const cors = {
-	'access-control-allow-origin': ALLOWED_ORIGIN,
-	'access-control-allow-methods': 'GET,POST,PATCH,DELETE,OPTIONS',
-	'access-control-allow-headers': 'authorization, content-type'
-};
+function isLocalhost(origin: string): boolean {
+	try {
+		const h = new URL(origin).hostname;
+		return h === 'localhost' || h === '127.0.0.1' || h === '[::1]';
+	} catch {
+		return false;
+	}
+}
+
+// Per-request CORS headers: a single allow-origin, chosen for the caller.
+function corsHeaders(req: Request): Record<string, string> {
+	const origin = req.headers.get('origin') ?? '';
+	const allowAll = ALLOWED_ORIGINS.includes('*');
+	const allowed = allowAll || ALLOWED_ORIGINS.includes(origin) || isLocalhost(origin);
+	// Echo the caller's Origin when allowed; otherwise a configured origin, which
+	// the browser will reject (the intended block for an unknown origin).
+	const allow = allowAll ? '*' : allowed ? origin : (ALLOWED_ORIGINS[0] ?? '*');
+	return {
+		'access-control-allow-origin': allow,
+		'access-control-allow-methods': 'GET,POST,PATCH,DELETE,OPTIONS',
+		'access-control-allow-headers': 'authorization, content-type',
+		vary: 'Origin'
+	};
+}
 
 function json(body: unknown, status = 200): Response {
 	return new Response(status === 204 ? null : JSON.stringify(body), {
 		status,
-		headers: { 'content-type': 'application/json', ...cors }
+		headers: { 'content-type': 'application/json' }
 	});
 }
 function fail(status: number, message: string): Response {
@@ -173,9 +200,7 @@ async function withPhotoUrl(row: any) {
 	return { ...row, url: await presignGet(row.key) };
 }
 
-Deno.serve(async (req) => {
-	if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
-
+async function handle(req: Request): Promise<Response> {
 	// Validate the Supabase session: must be a real logged-in user (not anon).
 	const auth = req.headers.get('authorization') ?? '';
 	const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
@@ -287,4 +312,13 @@ Deno.serve(async (req) => {
 		console.error(e);
 		return fail(500, (e as Error).message);
 	}
+}
+
+Deno.serve(async (req) => {
+	const cors = corsHeaders(req);
+	if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+	const res = await handle(req);
+	// Attach CORS to every response (success and error) so the browser can read it.
+	for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
+	return res;
 });
