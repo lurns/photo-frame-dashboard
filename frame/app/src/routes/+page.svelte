@@ -4,6 +4,7 @@
 	import Dashboard from '$lib/components/Dashboard.svelte';
 	import Screensaver from '$lib/components/Screensaver.svelte';
 	import Slideshow from '$lib/components/Slideshow.svelte';
+	import Settings from '$lib/components/Settings.svelte';
 	import { modeStore, setMode, wake } from '$lib/state/mode.svelte';
 	import { loadShopping } from '$lib/state/shopping.svelte';
 	import { loadCalendar } from '$lib/state/calendar.svelte';
@@ -56,6 +57,8 @@
 		<Slideshow />
 	{:else if modeStore.current === 'screensaver'}
 		<Screensaver />
+	{:else if modeStore.current === 'settings'}
+		<Settings />
 	{:else}
 		<Dashboard />
 	{/if}
