@@ -92,15 +92,25 @@ supabase secrets set \
 
 ### 3. Build + deploy the front end
 
+First-time setup:
+
 ```bash
 cd frame/app
 nvm use
 cp .env.example .env     # fill in the three values below
 npm install
-npm run build
-aws s3 sync build "s3://<shell_bucket>" --delete
-aws cloudfront create-invalidation --distribution-id <cloudfront_distribution_id> --paths '/*'
 ```
+
+Then every deploy is one command (builds, uploads with Cache-Control, invalidates):
+
+```bash
+frame/deploy.sh          # --dry-run to preview, --no-build to skip the build
+```
+
+It reads the bucket + distribution id from Terraform outputs, long-caches the
+hashed assets and Twemoji, and serves `index.html` as `no-cache` so the frame
+picks up a new deploy on its next reload — no WebView cache-clear needed. Under
+the hood that is a two-pass `s3 sync` plus `aws cloudfront create-invalidation`.
 
 `.env` values:
 - `VITE_API_BASE_URL`     = `https://<project-ref>.supabase.co/functions/v1/frame-api`
