@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { shoppingStore, addItem, toggleItem, removeItem } from '$lib/state/shopping.svelte';
-	import { emojify } from '$lib/emoji';
+	import { shoppingStore, addItem, toggleItem, removeItem } from '#lib/state/shopping.svelte.js';
+	import { emojify } from '#lib/emoji.js';
 
 	let draft = $state('');
 	let busy = $state(false);

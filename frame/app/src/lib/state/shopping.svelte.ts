@@ -1,5 +1,5 @@
-import { api } from '$lib/api';
-import type { ShoppingItem } from '$lib/types';
+import { api } from '#lib/api.js';
+import type { ShoppingItem } from '#lib/types.js';
 
 let items = $state<ShoppingItem[]>([]);
 let loaded = $state(false);

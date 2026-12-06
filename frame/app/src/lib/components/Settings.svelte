@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { wake } from '$lib/state/mode.svelte';
-	import { refreshAll, refreshStore } from '$lib/state/refresh.svelte';
+	import { wake } from '#lib/state/mode.svelte.js';
+	import { refreshAll, refreshStore } from '#lib/state/refresh.svelte.js';
 
 	// Rough "time ago" for the last manual refresh. Recomputes whenever
 	// refreshStore.lastRefreshed changes (i.e. after a refresh completes).

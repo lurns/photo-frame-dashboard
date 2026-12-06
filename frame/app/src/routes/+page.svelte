@@ -1,14 +1,14 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { CONFIG } from '$lib/config';
-	import Dashboard from '$lib/components/Dashboard.svelte';
-	import Screensaver from '$lib/components/Screensaver.svelte';
-	import Slideshow from '$lib/components/Slideshow.svelte';
-	import Settings from '$lib/components/Settings.svelte';
-	import { modeStore, setMode, wake } from '$lib/state/mode.svelte';
-	import { loadShopping } from '$lib/state/shopping.svelte';
-	import { loadCalendar } from '$lib/state/calendar.svelte';
-	import { loadPhotos } from '$lib/state/photos.svelte';
+	import { CONFIG } from '#lib/config.js';
+	import Dashboard from '#lib/components/Dashboard.svelte';
+	import Screensaver from '#lib/components/Screensaver.svelte';
+	import Slideshow from '#lib/components/Slideshow.svelte';
+	import Settings from '#lib/components/Settings.svelte';
+	import { modeStore, setMode, wake } from '#lib/state/mode.svelte.js';
+	import { loadShopping } from '#lib/state/shopping.svelte.js';
+	import { loadCalendar } from '#lib/state/calendar.svelte.js';
+	import { loadPhotos } from '#lib/state/photos.svelte.js';
 
 	let lastActivity = $state(Date.now());
 

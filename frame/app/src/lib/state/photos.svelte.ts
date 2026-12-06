@@ -1,5 +1,5 @@
-import { api } from '$lib/api';
-import type { Photo } from '$lib/types';
+import { api } from '#lib/api.js';
+import type { Photo } from '#lib/types.js';
 
 let photos = $state<Photo[]>([]);
 let loaded = $state(false);

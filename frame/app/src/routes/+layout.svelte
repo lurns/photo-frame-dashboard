@@ -1,8 +1,8 @@
 <script lang="ts">
 	import '../app.css';
 	import { onMount } from 'svelte';
-	import type { Session } from '@supabase/supabase-js';
-	import { supabase } from '$lib/supabase';
+	import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
+	import { supabase } from '#lib/supabase.js';
 
 	let { children } = $props();
 
@@ -13,11 +13,16 @@
 	let authError = $state<string | null>(null);
 	let busy = $state(false);
 
-	onMount(async () => {
-		const { data } = await supabase.auth.getSession();
-		session = data.session;
-		loading = false;
-		const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => (session = s));
+	onMount(() => {
+		// Register the auth listener synchronously so onMount can return a working
+		// cleanup; fetch the current session in parallel.
+		supabase.auth.getSession().then(({ data }) => {
+			session = data.session;
+			loading = false;
+		});
+		const { data: sub } = supabase.auth.onAuthStateChange(
+			(_e: AuthChangeEvent, s: Session | null) => (session = s)
+		);
 		return () => sub.subscription.unsubscribe();
 	});
 

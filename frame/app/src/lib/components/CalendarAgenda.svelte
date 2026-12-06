@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { calendarStore } from '$lib/state/calendar.svelte';
-	import { emojify } from '$lib/emoji';
-	import type { CalendarEvent } from '$lib/types';
+	import { calendarStore } from '#lib/state/calendar.svelte.js';
+	import { emojify } from '#lib/emoji.js';
+	import type { CalendarEvent } from '#lib/types.js';
 
 	function dayLabel(ev: CalendarEvent): string {
 		const d = new Date(ev.start);

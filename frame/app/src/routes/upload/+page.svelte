@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { api } from '$lib/api';
-	import { resizeImage } from '$lib/upload';
-	import { loadPhotos, photosStore, removePhoto } from '$lib/state/photos.svelte';
+	import { api } from '#lib/api.js';
+	import { resizeImage } from '#lib/upload.js';
+	import { loadPhotos, photosStore, removePhoto } from '#lib/state/photos.svelte.js';
 
 	type Row = { name: string; status: 'pending' | 'uploading' | 'done' | 'error'; error?: string };
 	let rows = $state<Row[]>([]);

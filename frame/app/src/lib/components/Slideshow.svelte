@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { CONFIG } from '$lib/config';
-	import { photosStore } from '$lib/state/photos.svelte';
-	import { wake } from '$lib/state/mode.svelte';
-	import { emojify } from '$lib/emoji';
+	import { CONFIG } from '#lib/config.js';
+	import { photosStore } from '#lib/state/photos.svelte.js';
+	import { wake } from '#lib/state/mode.svelte.js';
+	import { emojify } from '#lib/emoji.js';
 
 	let index = $state(0);
 	let pausedUntil = $state(0);

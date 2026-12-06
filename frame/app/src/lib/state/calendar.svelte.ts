@@ -1,5 +1,5 @@
-import { api } from '$lib/api';
-import type { CalendarEvent } from '$lib/types';
+import { api } from '#lib/api.js';
+import type { CalendarEvent } from '#lib/types.js';
 
 let events = $state<CalendarEvent[]>([]);
 let loaded = $state(false);
