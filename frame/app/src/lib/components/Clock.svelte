@@ -1,5 +1,7 @@
 <script lang="ts">
 	// A self-updating clock. `big` renders the screensaver size.
+	import { TIMEZONE } from '#lib/config.js';
+
 	let { big = false }: { big?: boolean } = $props();
 
 	let now = $state(new Date());
@@ -9,11 +11,14 @@
 		return () => clearInterval(id);
 	});
 
+	// Pin to the frame's timezone so the clock is right even when the device's
+	// OS clock is set to the wrong zone.
 	const time = $derived(
-		now.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+		now.toLocaleTimeString(undefined, { timeZone: TIMEZONE, hour: 'numeric', minute: '2-digit' })
 	);
 	const date = $derived(
 		now.toLocaleDateString(undefined, {
+			timeZone: TIMEZONE,
 			weekday: 'long',
 			month: 'long',
 			day: 'numeric'

@@ -3,6 +3,11 @@
 
 export const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? '';
 
+// The frame lives in one place, so pin its timezone here instead of trusting the
+// device's OS clock (the AEEZO ships set to the wrong zone). All clock + calendar
+// rendering uses this. IANA name — change it if the frame ever moves.
+export const TIMEZONE: string = import.meta.env.VITE_TIMEZONE ?? 'America/Chicago';
+
 // Timings (ms).
 export const CONFIG = {
 	// How often to refresh calendar + shopping data.

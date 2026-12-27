@@ -1,22 +1,35 @@
 <script lang="ts">
 	import { calendarStore } from '#lib/state/calendar.svelte.js';
 	import { emojify } from '#lib/emoji.js';
+	import { TIMEZONE } from '#lib/config.js';
+	import { ymdInTz, addDaysYmd, localDateFromYmd } from '#lib/datetime.js';
 	import type { CalendarEvent } from '#lib/types.js';
 
+	// The event's calendar date (YYYY-MM-DD). All-day events already carry a bare
+	// date from Google (e.g. "2026-12-08"); use it directly rather than letting
+	// `new Date()` reinterpret it as UTC midnight and slip a day. Timed events
+	// carry a full instant, resolved to the frame's timezone.
+	function eventYmd(ev: CalendarEvent): string {
+		if (ev.allDay) return ev.start.slice(0, 10);
+		return ymdInTz(new Date(ev.start));
+	}
+
 	function dayLabel(ev: CalendarEvent): string {
-		const d = new Date(ev.start);
-		const today = new Date();
-		const tomorrow = new Date();
-		tomorrow.setDate(today.getDate() + 1);
-		const same = (a: Date, b: Date) => a.toDateString() === b.toDateString();
-		if (same(d, today)) return 'Today';
-		if (same(d, tomorrow)) return 'Tomorrow';
-		return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+		const todayYmd = ymdInTz(new Date());
+		const y = eventYmd(ev);
+		if (y === todayYmd) return 'Today';
+		if (y === addDaysYmd(todayYmd, 1)) return 'Tomorrow';
+		return localDateFromYmd(y).toLocaleDateString(undefined, {
+			weekday: 'short',
+			month: 'short',
+			day: 'numeric'
+		});
 	}
 
 	function timeLabel(ev: CalendarEvent): string {
 		if (ev.allDay) return 'All day';
 		return new Date(ev.start).toLocaleTimeString(undefined, {
+			timeZone: TIMEZONE,
 			hour: 'numeric',
 			minute: '2-digit'
 		});
