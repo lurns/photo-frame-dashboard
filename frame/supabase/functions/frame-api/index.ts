@@ -221,6 +221,178 @@ async function handle(req: Request): Promise<Response> {
 	try {
 		// ---------- /shopping ----------
 		if (seg[0] === 'shopping') {
+			// ----- /shopping/sync : Apple Reminders -> frame -----
+			// The Shortcut POSTs a full snapshot of the Reminders list. We upsert
+			// each item by apple_id (one frame row per reminder) and reconcile
+			// deletions. Rows added on the frame itself (apple_id NULL) are untouched.
+			// The frame -> Reminders direction is handled by /apple-outbox + /apple-ack
+			// below (a "push" Shortcut), so a complete two-way sync runs push-then-pull.
+			if (req.method === 'POST' && seg[1] === 'sync' && seg.length === 2) {
+				const body = await req.json();
+				const now = new Date().toISOString();
+				const incoming = Array.isArray(body.items) ? body.items : [];
+
+				// Normalize. apple_id = the reminder's id if the Shortcut sends one,
+				// else the normalized name (reminders in a grocery list are ~unique
+				// by name, and Shortcuts doesn't reliably expose a stable id).
+				// deno-lint-ignore no-explicit-any
+				const items = incoming
+					.map((r: any) => {
+						const name = String(r.name ?? '').trim().slice(0, 200);
+						const apple_id = (String(r.apple_id ?? '').trim() || name.toLowerCase()).slice(0, 200);
+						// `done` may arrive as a real boolean, a number (1/0), or a string
+						// ("1"/"0", "true"/"false", "yes") depending on how the Shortcut
+						// serializes the reminder's "Is Completed" value — accept them all.
+						const done = /^(1|true|yes)$/i.test(String(r.done ?? '').trim());
+						return {
+							apple_id,
+							name,
+							done,
+							quantity: Math.max(1, parseInt(r.quantity ?? 1, 10) || 1)
+						};
+					})
+					.filter((r: { name: string; apple_id: string }) => r.name && r.apple_id);
+
+				// Upsert by apple_id; Apple is the source of truth for these rows.
+				// apple_done = done baselines the check state we just read, so a later
+				// outbox doesn't mistake a Reminders-side change for a frame-side one.
+				if (items.length) {
+					const rows = items.map((r) => ({ ...r, apple_synced_at: now, apple_done: r.done }));
+					const { error } = await supabase
+						.from(SHOPPING_TABLE)
+						.upsert(rows, { onConflict: 'apple_id' });
+					if (error) throw error;
+				}
+
+				// Reconcile deletions: drop Apple-origin rows whose reminder is gone.
+				// Guarded by items.length so a failed/empty read never wipes the list.
+				// Delete by internal id (uuid) to avoid building a filter from
+				// untrusted apple_id strings.
+				let removed = 0;
+				if (items.length) {
+					const { data: existing, error: exErr } = await supabase
+						.from(SHOPPING_TABLE)
+						.select('id, apple_id')
+						.not('apple_id', 'is', null);
+					if (exErr) throw exErr;
+					const keep = new Set(items.map((r) => r.apple_id));
+					const staleIds = (existing ?? [])
+						.filter((row: { apple_id: string | null }) => !keep.has(row.apple_id as string))
+						.map((row: { id: string }) => row.id);
+					if (staleIds.length) {
+						const { error } = await supabase.from(SHOPPING_TABLE).delete().in('id', staleIds);
+						if (error) throw error;
+						removed = staleIds.length;
+					}
+				}
+
+				return json({ upserted: items.length, removed });
+			}
+
+			// ----- /shopping/apple-outbox : frame -> Reminders work list -----
+			// What a "push" Shortcut does in Reminders this run:
+			//   add     — items created on the frame, not yet in Reminders (apple_id NULL)
+			//   setDone — items whose check state changed on the frame (done <> apple_done):
+			//             the Shortcut sets each matching reminder's Completed = done.
+			// Both are acked (below) so they aren't offered again. PostgREST can't compare
+			// two columns, so setDone is filtered here in JS over the synced rows.
+			if (req.method === 'GET' && seg[1] === 'apple-outbox' && seg.length === 2) {
+				const { data: add, error: addErr } = await supabase
+					.from(SHOPPING_TABLE)
+					.select('id, name')
+					.is('apple_id', null)
+					.order('created_at', { ascending: true });
+				if (addErr) throw addErr;
+				const { data: synced, error: sErr } = await supabase
+					.from(SHOPPING_TABLE)
+					.select('id, name, done, apple_done')
+					.not('apple_id', 'is', null)
+					.order('created_at', { ascending: true });
+				if (sErr) throw sErr;
+				// deno-lint-ignore no-explicit-any
+				const setDone = (synced ?? [])
+					.filter((r: any) => !!r.done !== !!r.apple_done)
+					.map((r: any) => ({
+						id: r.id,
+						name: r.name,
+						// Normalized key for matching the Apple reminder by name without
+						// being tripped up by case or whitespace (the reminder's own name
+						// may carry stray spaces that the trimmed DB name lost). The
+						// Shortcut normalizes each reminder's name the same way (lowercase,
+						// all whitespace removed) and compares with "is".
+						match_key: String(r.name ?? '').toLowerCase().replace(/\s+/g, ''),
+						done: !!r.done,
+					}));
+				return json({ add: add ?? [], setDone });
+			}
+
+			// ----- /shopping/apple-ack : record what the push did in Reminders -----
+			// added:  rows the Shortcut created in Reminders. Stamp apple_id = lower(name)
+			//         (the identity the pull uses) so the row becomes a normal two-way row.
+			//         The reminder was created uncompleted, so baseline apple_done = false.
+			//         If that apple_id already exists (name was already in Reminders), drop
+			//         this frame duplicate instead — keeping apple_id unique.
+			// synced: rows whose Completed the Shortcut just set to match the frame. Move
+			//         the baseline up (apple_done = done) so they aren't offered again.
+			if (req.method === 'POST' && seg[1] === 'apple-ack' && seg.length === 2) {
+				const body = await req.json();
+				// deno-lint-ignore no-explicit-any
+				const toIds = (v: unknown): string[] =>
+					Array.isArray(v) ? v.map((x: any) => String(x).trim()).filter(Boolean) : [];
+				const added = toIds(body.added);
+				const synced = toIds(body.synced);
+				const now = new Date().toISOString();
+				let acked = 0;
+				let merged = 0;
+				let marked = 0;
+				if (added.length) {
+					const { data: rows, error: selErr } = await supabase
+						.from(SHOPPING_TABLE)
+						.select('id, name')
+						.in('id', added);
+					if (selErr) throw selErr;
+					for (const row of rows ?? []) {
+						const apple_id = String(row.name ?? '').trim().toLowerCase().slice(0, 200);
+						if (!apple_id) continue;
+						const { data: dupe, error: dErr } = await supabase
+							.from(SHOPPING_TABLE)
+							.select('id')
+							.eq('apple_id', apple_id)
+							.neq('id', row.id)
+							.limit(1);
+						if (dErr) throw dErr;
+						if (dupe && dupe.length) {
+							const { error } = await supabase.from(SHOPPING_TABLE).delete().eq('id', row.id);
+							if (error) throw error;
+							merged++;
+						} else {
+							const { error } = await supabase
+								.from(SHOPPING_TABLE)
+								.update({ apple_id, apple_synced_at: now, apple_done: false })
+								.eq('id', row.id);
+							if (error) throw error;
+							acked++;
+						}
+					}
+				}
+				if (synced.length) {
+					const { data: rows, error: selErr } = await supabase
+						.from(SHOPPING_TABLE)
+						.select('id, done')
+						.in('id', synced);
+					if (selErr) throw selErr;
+					for (const row of rows ?? []) {
+						const { error } = await supabase
+							.from(SHOPPING_TABLE)
+							.update({ apple_done: !!row.done, apple_synced_at: now })
+							.eq('id', row.id);
+						if (error) throw error;
+						marked++;
+					}
+				}
+				return json({ acked, merged, marked });
+			}
+
 			if (req.method === 'GET' && seg.length === 1) {
 				const { data, error } = await supabase
 					.from(SHOPPING_TABLE)

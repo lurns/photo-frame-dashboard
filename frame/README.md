@@ -135,8 +135,25 @@ Add photos from your phone at `<cloudfront_url>/upload` (sign in there once too)
 - Secrets live only in the Edge Function and Terraform state (gitignored). Never commit them.
 - Deploys stay one command (`s3 sync` + invalidate) because the shell carries no secret.
 
-## Phase 2 (not built)
-Apple two-way shopping sync. Plan: a small Node/Python worker (Shortcuts push, or iCloud
-CalDAV) reconciles `frame_shopping_list` with your Apple Groceries list. Prototype against
-your account before committing — Reminders-over-CalDAV is undocumented and fragile, and the
-grocery auto-categorization is Apple-only.
+## Apple Reminders sync
+
+### Shopping list ⇄ Apple (shipped, two-way)
+The frame's shopping list stays in step with an Apple Reminders list (e.g. **Groceries**)
+**both ways**, driven by iOS Shortcuts:
+- **Reminders → frame** (pull): a Shortcut snapshots the list and POSTs it to `frame-api`
+  `/shopping/sync`, which reconciles it into `frame_shopping_list`.
+- **Frame → Reminders** (push): `/shopping/apple-outbox` hands the Shortcut frame-side
+  adds and check-offs; `/shopping/apple-ack` records what it did.
+
+One `Sync Groceries` Shortcut runs push-then-pull. Migrations `0002_apple_sync.sql`
+(`apple_id`) and `0003_apple_done.sql` (`apple_done`) back it. Chose Shortcuts over
+iCloud CalDAV: it uses the real Reminders app (reliable, keeps grocery categories) and
+needs no stored iCloud password. Setup, Shortcut recipes, and known limitations:
+[docs/apple-reminders-sync.md](docs/apple-reminders-sync.md).
+
+### Other lists → frame (TBD, one-way read-only)
+Displaying other Reminders lists (to-dos, etc.) on the frame is **not built yet**. Planned
+as a one-way, read-only fetch in its own list-aware store (a `frame_reminders` table keyed
+by `(list, apple_id)` + a `/reminders/sync` endpoint), never written back — separate from
+the interactive shopping list above. See the end of
+[docs/apple-reminders-sync.md](docs/apple-reminders-sync.md).
