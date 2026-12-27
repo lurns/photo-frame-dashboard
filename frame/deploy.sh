@@ -68,9 +68,13 @@ aws s3 sync "$BUILD_DIR" "s3://$BUCKET" --delete $DRYRUN \
 	--exclude "_app/immutable/*" --exclude "twemoji/*" \
 	--cache-control "no-cache"
 
-# --- Pass 2: content-hashed assets + Twemoji, cache forever; prune stale ones ---
+# --- Pass 2: content-hashed assets + Twemoji, cache forever ---
+# NOTE: no --delete here. These files are content-hashed, so a new build only
+# ADDS new names; the old ones are harmless. Keeping them is a safety net: a
+# WebView still holding the previous index.html can load its chunks instead of
+# hitting a 404 and going gray. (Pass 1 still prunes stale unhashed files.)
 echo "Uploading hashed assets + Twemoji (immutable, 1yr)…"
-aws s3 sync "$BUILD_DIR" "s3://$BUCKET" --delete $DRYRUN \
+aws s3 sync "$BUILD_DIR" "s3://$BUCKET" $DRYRUN \
 	--exclude "*" --include "_app/immutable/*" --include "twemoji/*" \
 	--cache-control "$IMMUTABLE"
 
@@ -81,7 +85,8 @@ else
 	echo "Invalidating CloudFront…"
 	aws cloudfront create-invalidation --distribution-id "$DIST_ID" --paths '/*' >/dev/null
 	echo "Done."
-	echo "The frame picks up the new build on its next reload (index.html is no-cache)."
-	echo "Reboot it, or relaunch the kiosk:"
+	echo "The frame self-updates: it polls _app/version.json and reloads on its"
+	echo "own within ~1 min — no cable, no reboot needed."
+	echo "To force it now you can still relaunch the kiosk over ADB:"
 	echo "  adb shell am force-stop com.wesbos.homehq && adb shell am start -n com.wesbos.homehq/.MainActivity"
 fi

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import '../app.css';
 	import { onMount } from 'svelte';
+	import { version } from '$app/environment';
 	import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 	import { supabase } from '#lib/supabase.js';
 
@@ -23,7 +24,32 @@
 		const { data: sub } = supabase.auth.onAuthStateChange(
 			(_e: AuthChangeEvent, s: Session | null) => (session = s)
 		);
-		return () => sub.subscription.unsubscribe();
+
+		// Self-update, no cable needed: poll the deployed build's version and
+		// reload when a newer one ships. `version` here is the build-time constant
+		// baked into this running bundle; `/_app/version.json` is served no-cache,
+		// so the frame picks up a deploy on its own within a minute or so.
+		let reloading = false;
+		const checkForUpdate = async () => {
+			if (reloading || document.hidden) return;
+			try {
+				const res = await fetch(`/_app/version.json?ts=${Date.now()}`, { cache: 'no-store' });
+				if (!res.ok) return;
+				const latest = (await res.json())?.version;
+				if (latest && latest !== version) {
+					reloading = true;
+					location.reload();
+				}
+			} catch {
+				// offline or a transient hiccup — just try again next tick
+			}
+		};
+		const updateTimer = setInterval(checkForUpdate, 60_000);
+
+		return () => {
+			sub.subscription.unsubscribe();
+			clearInterval(updateTimer);
+		};
 	});
 
 	async function login(e: Event) {
