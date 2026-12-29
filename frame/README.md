@@ -29,7 +29,8 @@ WebView 106). Self-contained — it doesn't touch the upstream `dashboard/` fold
   function mints for the logged-in frame. Nothing is publicly fetchable.
 
 ### Modes
-- **Dashboard** (default): clock, calendar agenda, shopping list.
+- **Dashboard** (default): clock, weather (now, high/low, feels like, next of
+  8 AM / Noon / 8 PM), calendar agenda, shopping list.
 - **Screensaver**: big clock, auto-entered after 60s idle on the dashboard.
 - **Slideshow**: photos, auto-advance every 60s, single-finger swipe for prev/next, tap to exit.
   **Sticky** — while in the slideshow the screensaver never takes over.
@@ -78,6 +79,8 @@ supabase secrets set \
   ALLOWED_USER_EMAIL=<frame user email> \
   GOOGLE_SERVICE_ACCOUNT_KEY="$(cat /path/to/service-account.json)" \
   GOOGLE_CALENDAR_ID=<your calendar id, e.g. you@gmail.com> \
+  TOMORROW_WEATHER_KEY=<tomorrow.io api key> \
+  WEATHER_LOCATION="<city state>" \
   S3_REGION=<s3_region> S3_BUCKET=<photos_bucket> \
   S3_ACCESS_KEY_ID="$(terraform -chdir=../infra output -raw presign_access_key_id)" \
   S3_SECRET_ACCESS_KEY="$(terraform -chdir=../infra output -raw presign_secret_access_key)" \
@@ -116,6 +119,10 @@ the hood that is a two-pass `s3 sync` plus `aws cloudfront create-invalidation`.
 - `VITE_API_BASE_URL`     = `https://<project-ref>.supabase.co/functions/v1/frame-api`
 - `VITE_SUPABASE_URL`     = `https://<project-ref>.supabase.co`
 - `VITE_SUPABASE_ANON_KEY`= your project's anon/publishable key
+
+For weather under `npm run dev`, also set `TOMORROW_WEATHER_KEY` and `WEATHER_LOCATION` in
+`.env`. The dev server calls tomorrow.io itself, so the function doesn't need deploying first.
+The deployed frame uses the Supabase secrets from step 2, not `.env`.
 
 ### 4. Point the frame at it, then sign in once
 

@@ -5,7 +5,7 @@
 
 import { API_BASE_URL } from './config';
 import { supabase } from './supabase';
-import type { CalendarEvent, Photo, ShoppingItem } from './types';
+import type { CalendarEvent, Photo, ShoppingItem, Weather } from './types';
 
 async function authHeader(): Promise<Record<string, string>> {
 	const { data } = await supabase.auth.getSession();
@@ -13,8 +13,8 @@ async function authHeader(): Promise<Record<string, string>> {
 	return token ? { authorization: `Bearer ${token}` } : {};
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-	const res = await fetch(`${API_BASE_URL}${path}`, {
+async function request<T>(path: string, init: RequestInit = {}, base = API_BASE_URL): Promise<T> {
+	const res = await fetch(`${base}${path}`, {
 		...init,
 		headers: {
 			'content-type': 'application/json',
@@ -47,6 +47,13 @@ export const api = {
 
 	// --- Calendar (read-only, proxied from Google) ---
 	listCalendar: () => request<CalendarEvent[]>('/calendar'),
+
+	// --- Weather (read-only, proxied from tomorrow.io) ---
+	// Local dev gets it from the Vite server instead (see devWeather in vite.config.ts).
+	getWeather: () =>
+		import.meta.env.DEV
+			? request<Weather>('/dev-api/weather', {}, '')
+			: request<Weather>('/weather'),
 
 	// --- Photos --- (each photo comes back with a short-lived presigned `url`)
 	listPhotos: () => request<Photo[]>('/photos'),

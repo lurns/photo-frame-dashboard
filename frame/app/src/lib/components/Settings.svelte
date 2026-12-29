@@ -34,7 +34,7 @@
 		<section class="rounded-2xl bg-white/5 p-5">
 			<h2 class="mb-1 text-lg font-semibold text-slate-200">Data</h2>
 			<p class="mb-4 text-sm text-slate-400">
-				Calendar (5 min), shopping (30s), and photos (30 min) refresh on their own.
+				Calendar (5 min), shopping (30s), weather (15 min), and photos (30 min) refresh on their own.
 				Refresh now to pull the latest immediately.
 			</p>
 			<div class="flex flex-wrap items-center gap-4">

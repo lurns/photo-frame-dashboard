@@ -9,6 +9,7 @@
 	import { loadShopping } from '#lib/state/shopping.svelte.js';
 	import { loadCalendar } from '#lib/state/calendar.svelte.js';
 	import { loadPhotos } from '#lib/state/photos.svelte.js';
+	import { loadWeather } from '#lib/state/weather.svelte.js';
 
 	let lastActivity = $state(Date.now());
 
@@ -24,10 +25,12 @@
 		loadShopping();
 		loadCalendar();
 		loadPhotos();
+		loadWeather();
 
 		const shop = setInterval(() => loadShopping(true), CONFIG.shoppingPollMs);
 		const cal = setInterval(() => loadCalendar(true), CONFIG.calendarPollMs);
 		const pics = setInterval(() => loadPhotos(true), CONFIG.photosPollMs);
+		const wx = setInterval(loadWeather, CONFIG.weatherPollMs);
 
 		// Idle watcher: only the DASHBOARD falls back to the clock screensaver.
 		// In slideshow mode we stay on photos (no screensaver takeover).
@@ -42,6 +45,7 @@
 			clearInterval(shop);
 			clearInterval(cal);
 			clearInterval(pics);
+			clearInterval(wx);
 			clearInterval(idle);
 		};
 	});

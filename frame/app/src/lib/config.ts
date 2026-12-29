@@ -13,6 +13,10 @@ export const CONFIG = {
 	// How often to refresh calendar + shopping data.
 	calendarPollMs: 5 * 60 * 1000,
 	shoppingPollMs: 30 * 1000,
+	// How often to refresh weather
+	weatherPollMs: 15 * 60 * 1000,
+	// Hide the forecast if it hasn't refreshed for this long.
+	weatherStaleMs: 2 * 60 * 60 * 1000,
 	// Photos refresh (also re-mints presigned URLs before they expire).
 	photosPollMs: 30 * 60 * 1000,
 	// Idle time on the dashboard before the clock screensaver takes over.

@@ -19,6 +19,17 @@ export type CalendarEvent = {
 	location: string | null;
 };
 
+// Temperatures are °F. `code` is a tomorrow.io weather code.
+export type WeatherHour = { time: string; temp: number; code: number };
+
+export type Weather = {
+	fetchedAt: string;
+	now: { temp: number; feelsLike: number; code: number };
+	high: number;
+	low: number;
+	hours: WeatherHour[]; // from the current hour forward
+};
+
 export type Photo = {
 	id: string;
 	key: string; // S3 object key

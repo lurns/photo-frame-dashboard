@@ -13,6 +13,7 @@
 //   GOOGLE_SERVICE_ACCOUNT_KEY='<the whole service-account JSON key file>' \
 //   GOOGLE_CALENDAR_ID=<your calendar id, e.g. you@gmail.com> \
 //   S3_REGION=... S3_BUCKET=... S3_ACCESS_KEY_ID=... S3_SECRET_ACCESS_KEY=... \
+//   TOMORROW_WEATHER_KEY=<tomorrow.io api key> WEATHER_LOCATION='<city state>' \
 //   ALLOWED_ORIGIN=<dashboard origin>
 //   (SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are injected automatically.)
 //
@@ -23,6 +24,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { AwsClient } from 'https://esm.sh/aws4fetch@1.0.20';
+import { getWeather } from './weather.ts';
 
 const env = (k: string) => Deno.env.get(k) ?? '';
 
@@ -437,6 +439,11 @@ async function handle(req: Request): Promise<Response> {
 				if (error) throw error;
 				return json(null, 204);
 			}
+		}
+
+		// ---------- /weather ----------
+		if (seg[0] === 'weather' && req.method === 'GET' && seg.length === 1) {
+			return json(await getWeather(env));
 		}
 
 		// ---------- /calendar ----------

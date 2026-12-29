@@ -1,10 +1,39 @@
 import tailwindcss from '@tailwindcss/vite';
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
-import { defineConfig } from 'vite';
+import { fileURLToPath } from 'node:url';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
+
+const WEATHER_MODULE = fileURLToPath(
+	new URL('../supabase/functions/frame-api/weather.ts', import.meta.url)
+);
+
+// Dev server only: answers /dev-api/weather with the same code the Edge Function
+// runs, using TOMORROW_WEATHER_KEY + WEATHER_LOCATION from .env. They have no VITE_
+// prefix, so they stay on the server and never reach the bundle.
+function devWeather(): Plugin {
+	return {
+		name: 'dev-weather',
+		apply: 'serve',
+		configureServer(server) {
+			const vars = loadEnv(server.config.mode, server.config.envDir || server.config.root, '');
+			server.middlewares.use('/dev-api/weather', async (_req, res) => {
+				res.setHeader('content-type', 'application/json');
+				try {
+					const { getWeather } = await server.ssrLoadModule(WEATHER_MODULE);
+					res.end(JSON.stringify(await getWeather((k: string) => vars[k] ?? '')));
+				} catch (e) {
+					res.statusCode = 500;
+					res.end(JSON.stringify({ error: (e as Error).message }));
+				}
+			});
+		}
+	};
+}
 
 export default defineConfig({
 	plugins: [
+		devWeather(),
 		tailwindcss(),
 		sveltekit({
 			compilerOptions: {

@@ -1,15 +1,17 @@
 <script lang="ts">
 	import Clock from './Clock.svelte';
 	import CalendarAgenda from './CalendarAgenda.svelte';
+	import WeatherStrip from './WeatherStrip.svelte';
 	import ShoppingList from './ShoppingList.svelte';
 	import { startSlideshow, openSettings } from '#lib/state/mode.svelte.js';
 	import { photosStore } from '#lib/state/photos.svelte.js';
 </script>
 
-<!-- Landscape 1280×800 layout: header clock, then calendar + shopping side by side. -->
+<!-- Landscape 1280×800 layout: header with clock + weather, then calendar + shopping side by side. -->
 <div class="flex h-full w-full flex-col gap-4 p-6">
 	<header class="flex items-center justify-between">
 		<Clock />
+		<WeatherStrip />
 		<div class="flex items-center gap-3">
 			<button
 				onclick={startSlideshow}
