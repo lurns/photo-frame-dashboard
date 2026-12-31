@@ -27,6 +27,7 @@
 	}
 
 	function timeLabel(ev: CalendarEvent): string {
+		if (ev.kind === 'holiday') return 'Holiday';
 		if (ev.allDay) return 'All day';
 		return new Date(ev.start).toLocaleTimeString(undefined, {
 			timeZone: TIMEZONE,
@@ -53,7 +54,13 @@
 			{#each calendarStore.events as ev (ev.id)}
 				<li class="rounded-lg bg-white/5 px-3 py-2">
 					<div class="flex items-baseline justify-between gap-3">
-						<span class="truncate font-medium text-slate-100">{@html emojify(ev.title)}</span>
+						<span class="truncate font-medium text-slate-100">
+							{#if ev.kind === 'holiday'}
+								<span class="icon-[mdi--party-popper] mr-1 align-text-bottom text-xl text-amber-300"
+								></span>
+							{/if}
+							{@html emojify(ev.title)}
+						</span>
 						<span class="shrink-0 text-sm text-sky-300">{dayLabel(ev)}</span>
 					</div>
 					<div class="text-sm text-slate-400">

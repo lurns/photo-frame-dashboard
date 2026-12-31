@@ -92,6 +92,10 @@ supabase secrets set \
 > JSON key, and share your calendar **read-only** with the service account's `client_email`.
 > Set `GOOGLE_CALENDAR_ID` to your calendar's id (your Gmail address for the primary calendar;
 > a service account has no "primary" of its own).
+> **Holidays** come from Google's public US holiday calendar and need no sharing. For another
+> country, set `GOOGLE_HOLIDAY_CALENDAR_ID` (Google Calendar → that calendar's settings →
+> Integrate calendar → Calendar ID). Holidays show up to 30 days ahead.
+> Google's **Birthdays** calendar can't be shared, so the frame can't show those.
 
 ### 3. Build + deploy the front end
 

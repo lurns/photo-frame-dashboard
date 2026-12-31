@@ -17,6 +17,7 @@ export type CalendarEvent = {
 	end: string | null;
 	allDay: boolean;
 	location: string | null;
+	kind: 'event' | 'holiday';
 };
 
 // Temperatures are °F. `code` is a tomorrow.io weather code.

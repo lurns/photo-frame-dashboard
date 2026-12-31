@@ -12,6 +12,7 @@
 //   ALLOWED_USER_EMAIL=<frame user email> \
 //   GOOGLE_SERVICE_ACCOUNT_KEY='<the whole service-account JSON key file>' \
 //   GOOGLE_CALENDAR_ID=<your calendar id, e.g. you@gmail.com> \
+//   GOOGLE_HOLIDAY_CALENDAR_ID=<optional; defaults to US holidays> \
 //   S3_REGION=... S3_BUCKET=... S3_ACCESS_KEY_ID=... S3_SECRET_ACCESS_KEY=... \
 //   TOMORROW_WEATHER_KEY=<tomorrow.io api key> WEATHER_LOCATION='<city state>' \
 //   ALLOWED_ORIGIN=<dashboard origin>
@@ -24,6 +25,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { AwsClient } from 'https://esm.sh/aws4fetch@1.0.20';
+import { listCalendar } from './calendar.ts';
 import { getWeather } from './weather.ts';
 
 const env = (k: string) => Deno.env.get(k) ?? '';
@@ -143,32 +145,6 @@ async function googleAccessToken(): Promise<string> {
 	const data = await res.json();
 	cachedToken = { token: data.access_token as string, exp: now + (data.expires_in ?? 3600) };
 	return cachedToken.token;
-}
-
-async function listCalendar(): Promise<unknown[]> {
-	const token = await googleAccessToken();
-	const calId = encodeURIComponent(env('GOOGLE_CALENDAR_ID') || 'primary');
-	const params = new URLSearchParams({
-		timeMin: new Date().toISOString(),
-		singleEvents: 'true',
-		orderBy: 'startTime',
-		maxResults: '12'
-	});
-	const res = await fetch(
-		`https://www.googleapis.com/calendar/v3/calendars/${calId}/events?${params}`,
-		{ headers: { authorization: `Bearer ${token}` } }
-	);
-	if (!res.ok) throw new Error(`google calendar ${res.status} ${await res.text()}`);
-	const data = await res.json();
-	// deno-lint-ignore no-explicit-any
-	return (data.items ?? []).map((e: any) => ({
-		id: e.id,
-		title: e.summary ?? '(no title)',
-		start: e.start?.dateTime ?? e.start?.date,
-		end: e.end?.dateTime ?? e.end?.date ?? null,
-		allDay: !e.start?.dateTime,
-		location: e.location ?? null
-	}));
 }
 
 // --- S3 presign (private bucket; only the logged-in frame gets URLs) ---
@@ -448,7 +424,7 @@ async function handle(req: Request): Promise<Response> {
 
 		// ---------- /calendar ----------
 		if (seg[0] === 'calendar' && req.method === 'GET' && seg.length === 1) {
-			return json(await listCalendar());
+			return json(await listCalendar(env, await googleAccessToken()));
 		}
 
 		// ---------- /photos ----------
