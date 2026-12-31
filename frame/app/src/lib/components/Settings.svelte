@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BrightnessSettings from '#lib/components/BrightnessSettings.svelte';
 	import { wake } from '#lib/state/mode.svelte.js';
 	import { refreshAll, refreshStore } from '#lib/state/refresh.svelte.js';
 
@@ -53,6 +54,8 @@
 				</span>
 			</div>
 		</section>
+
+		<BrightnessSettings />
 
 		<!-- Future settings land here as their own <section> cards. -->
 		<section
